@@ -4,12 +4,13 @@ All notable changes to this project will be documented in this file.
 
 ## [1.13.0] - 2026-12-09
 
-_Motivation: one data layer event, `cmp:click`, carries every authored click — links that leave the page and controls that stay on it; the first consumer (Fraport company homepage) reports one link name per click type. Design: [`DOCS/FEATURES/xdmtracker-per-component-resolvers/`](DOCS/FEATURES/xdmtracker-per-component-resolvers/README.md)._
+_Motivation: one data layer event, `cmp:click`, carries every authored click — links that leave the page, controls that stay on it, and clicks the reports do not count; the first consumer (Fraport company homepage) reports one link name per click type. Design: [`DOCS/FEATURES/xdmtracker-per-component-resolvers/`](DOCS/FEATURES/xdmtracker-per-component-resolvers/README.md)._
 
 ### Added
 
 - **xdmtracker: `webInteractionName` accepts a resolver `(cmp) => name`**, resolved against the referenced node like every other value. `undefined`, `null` or `''` fall back to the event key; other values are coerced to `String`; an error is logged and falls back too. Page views are unaffected.
-- **xdmtracker: `documentUnloading` accepts a resolver `(cmp) => Boolean`** in the definition — the beacon only for links that leave the page. `undefined` / `null` (and an error) fall back to `send_opts`, then `false`. **423 tests.**
+- **xdmtracker: `documentUnloading` accepts a resolver `(cmp) => Boolean`** in the definition — the beacon only for links that leave the page. `undefined` / `null` (and an error) fall back to `send_opts`, then `false`.
+- **xdmtracker: event field `skip`** (boolean or `(cmp) => Boolean`): `true` sends nothing for this event and node, to no target — e.g. a `cmp:click` whose `@type` has no mapping. Only `true` skips; a throwing resolver is logged and the event is sent. **428 tests.**
 
 ### Backward compatibility
 

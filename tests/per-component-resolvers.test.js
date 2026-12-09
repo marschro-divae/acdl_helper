@@ -162,3 +162,89 @@ test("track() resolves documentUnloading against the node the event references",
     [true, false]
   )
 })
+
+// ── skip ─────────────────────────────────────────────────────────────────────────────────────────────────────
+
+/** A tracker whose `catch` resolves `eventInfo.path` against `nodes`; `targets` optional (multi-org). */
+function tracker(nodes, targets) {
+  const sent = []
+  const record = name => (cmd, payload) => (sent.push({ instance: name, payload }), Promise.resolve({}))
+  global.window = { alloy: record("alloy"), volkswagen: record("volkswagen") }
+  const logger = make_logger()
+  const context = {
+    logger,
+    config: targets ? { targets } : {},
+    catch: event => ({ get: () => nodes[event.message.eventInfo.path] }),
+  }
+  const api = xdmtracker().impl(context).provider
+  const click = path => api.track({ message: { event: "cmp:click", eventInfo: { path } } })
+  return { api, click, sent, logger }
+}
+
+const CLICK_NODES = {
+  "component.cta-1": { "@type": "site/components/cta" },
+  "component.footer-link-1": { "@type": "site/components/footer/text/link" },
+}
+const TRACKED = { "site/components/cta": true }
+
+test("skip: true sends nothing for this event, other nodes of the same event are sent", () => {
+  const { api, click, sent, logger } = tracker(CLICK_NODES)
+  api.define({ events: { "cmp:click": { skip: cmp => !TRACKED[cmp["@type"]], events: ["event25"] } } })
+
+  click("component.footer-link-1")
+  click("component.cta-1")
+
+  assert.equal(sent.length, 1)
+  assert.equal(sent[0].payload.xdm._experience.analytics.event1to100.event25.value, 1)
+  assert.ok(logger.calls.info.some(a => /skipped/.test(a.join(" "))), "the skip is logged")
+})
+
+test("skip: only true skips — false, undefined and truthy non-booleans send", () => {
+  for (const value of [false, undefined, null, 1, "yes"]) {
+    const { api, click, sent } = tracker(CLICK_NODES)
+    api.define({ events: { "cmp:click": { skip: () => value } } })
+    click("component.cta-1")
+    assert.equal(sent.length, 1, `skip returned ${JSON.stringify(value)}`)
+  }
+})
+
+test("skip: a throwing resolver logs an error and the event is sent", () => {
+  const { api, click, sent, logger } = tracker(CLICK_NODES)
+  api.define({
+    events: {
+      "cmp:click": {
+        skip: () => {
+          throw new Error("boom")
+        },
+      },
+    },
+  })
+
+  click("component.cta-1")
+
+  assert.equal(sent.length, 1)
+  assert.equal(logger.calls.error.length, 1)
+})
+
+test("skip: a static true skips (e.g. switching an event off without removing it)", () => {
+  const { api, click, sent } = tracker(CLICK_NODES)
+  api.define({ events: { "cmp:click": { skip: true } } })
+
+  click("component.cta-1")
+
+  assert.equal(sent.length, 0)
+})
+
+test("skip with targets: no target receives the event, track() returns an empty map", () => {
+  const { api, click, sent } = tracker(CLICK_NODES, {
+    aa: { instance: "alloy", primary: true },
+    cja: { instance: "volkswagen" },
+  })
+  api.define({ events: { "cmp:click": { skip: cmp => !TRACKED[cmp["@type"]] } } })
+
+  assert.deepEqual(click("component.footer-link-1"), {})
+  assert.equal(sent.length, 0)
+
+  click("component.cta-1")
+  assert.deepEqual(sent.map(s => s.instance).sort(), ["alloy", "volkswagen"])
+})

@@ -14,6 +14,7 @@
  *   acdl_helper.xdmtracker.track(event, send_opts)
  */
 import { build_payload } from "./lib/payload.js"
+import { resolve } from "./lib/resolve.js"
 import {
   normalize_targets,
   resolve_send_targets,
@@ -183,6 +184,13 @@ export default function xdmtracker() {
       // 3. Extract component state via catch
       const caught = context.catch(event)
       const cmp = (caught && caught.get()) || {}
+
+      // 3b. skip (1.13.0): the definition can drop this event for this node, e.g. a cmp:click whose @type has no
+      // mapping. Only `true` skips, as the jentis plugin's skip; an error is logged and the event is sent.
+      if (def.skip != null && resolve(def.skip, cmp, context.logger) === true) {
+        context.logger.info(`Event "${event_name}" skipped by its definition`)
+        return _multi_target ? {} : undefined
+      }
 
       // 4. Resolve which targets receive this event (exclusions, optIn, fetchOnly rules)
       const sends = resolve_send_targets(def, _targets, context.logger)

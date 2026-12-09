@@ -1,4 +1,4 @@
-# xdmtracker — link semantics per component (`webInteractionName` and `documentUnloading` resolvers)
+# xdmtracker — per component: link name, beacon and skip (`webInteractionName`, `documentUnloading`, `skip`)
 
 > **Status:** ✅ Feature in **v1.13.0** (2026-12-09).
 > **Plugin:** [`src/plugins/xdmtracker`](../../../src/plugins/xdmtracker)
@@ -23,6 +23,12 @@ download). `documentUnloading: true` (beacon) is needed for the first; for the s
 Web SDK sends to `/collect` without reading the response, so errors and the Edge response never show in the
 console or Assurance. Fixed per event, one of the two is always wrong.
 
+And `cmp:click` comes from every element marked `data-cmp-clickable` — on the first consumer also from shared
+markup (every rich-text link, in the footer 170 per page; download buttons of two components), while the reports
+count only some types. A definition entry for `cmp:click` sends a hit for **every** click, so each unmapped click is
+a billable link hit without a counter. Restricting the markers instead would put analytics decisions into shared
+Java and HTL; the data layer should stay complete and the definition decide.
+
 ## 2. Solution
 
 Both fields also accept a resolver `(cmp) => value`, resolved like every other value (`lib/resolve.js`: the merged
@@ -35,6 +41,10 @@ state of the referenced node; an error is logged and yields `undefined`).
   table by `@type`): `true` for links that may leave the page in the same tab. When unsure, `true` — a needless
   beacon loses only the response, a missing one can lose the hit.
 - Multi-target: both stay semantic / send fields (last layer wins); the winning value is resolved.
+- **`skip`** (new event field, boolean or resolver): `true` → nothing is sent for this event and node, to no target
+  (`track()` returns `undefined`, or `{}` with targets); logged at info. Only `true` skips — the semantics of the
+  jentis plugin's `skip`; a throwing resolver is logged and the event is sent. Evaluated once per event, before
+  targets (not per target overlay).
 
 ## 3. Rejected
 
@@ -44,8 +54,12 @@ state of the referenced node; an error is logged and yields `undefined`).
   the data layer to work around a mapping limit.
 - **`onBeforeEventSend` in the Web SDK extension** — moves mapping logic out of the definition.
 
+Rejected for `skip`: a resolver returning a sentinel from `events` (couples two concerns), and per-target skip
+(no consumer; targets already have `false` / `optIn`).
+
 ## 4. Tests
 
 `tests/per-component-resolvers.test.js`: per field the resolver value, fallbacks (empty results, throwing
 resolver), coercion, and through `track()` against the referenced node; page views untouched by the name
-resolver. The static forms and the defaults stay locked in `tests/payload.test.js`. **423 tests.**
+resolver; `skip`: per node, only `true`, throwing, static, with targets. The static forms and the defaults stay
+locked in `tests/payload.test.js`. **428 tests.**

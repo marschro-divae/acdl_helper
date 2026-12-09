@@ -248,6 +248,7 @@ Where each field lands in the `alloy("sendEvent", payload)` call:
 | Field      | Type    | Default | Description |
 |------------|---------|---------|-------------|
 | `pageView` | Boolean | `false` | `true` = page view (`s.t()`), sets `webPageDetails.pageViews.value = 1`. Omit or `false` = link click (`s.tl()`) |
+| `skip` | Boolean or `(cmp) => Boolean` | — | 1.13.0: `true` sends nothing for this event and node (no target receives it) — e.g. a `cmp:click` whose `@type` has no mapping: `skip: (cmp) => !CLICKS[cmp["@type"]]`. Only `true` skips; a throwing resolver is logged and the event is sent |
 | `fetchOnly` | Boolean | `false` | `true` = personalization prefetch: defaults `eventType` to `decisioning.propositionFetch` **and** auto-disables Adobe Analytics for this event so it isn't counted as a page view. See [§06](#06-personalization--display-events) |
 | `eventType` | String | auto | XDM event type (e.g. `"web.webpagedetails.pageViews"`, `"commerce.purchases"`). Defaults based on `pageView` / `fetchOnly` flags |
 | `webInteractionName` | String or `(cmp) => String` | event key | Link click only: the name shown in AA reports. Defaults to the ACDL event name. A resolver (1.13.0) gives one event a name per component, e.g. `(cmp) => NAMES[cmp["@type"]]`; `undefined` / `null` / `''` → the event key |
