@@ -3,7 +3,7 @@
  *
  * Today the matcher exists twice: module-private in src/core/lib/event_catcher.js (used by `catch(event).get`)
  * and in src/plugins/page/lib/test_dataLayer_object.js. 1.11.0 adds src/core/lib/match.js for new consumers
- * (`jentis`); the existing two switch to it in 1.13.0. This table locks today's semantics and proves the new
+ * (`jentis`); the existing two switch to it in 1.14.0. This table locks today's semantics and proves the new
  * matcher equal on every valid input.
  */
 import { test } from "node:test"

@@ -8,6 +8,7 @@
  * Send options precedence: def.X → send_opts.X → hardcoded default
  */
 import { build_xdm } from "./xdm-builder.js"
+import { resolve } from "./resolve.js"
 
 var VALID_INTERACTION_TYPES = ["other", "download", "exit"]
 
@@ -49,7 +50,11 @@ export function build_payload(event_key, def, cmp, send_opts, defaults_or_layers
     // Link click semantics (s.tl() equivalent) — default
     if (!xdm.web.webInteraction) xdm.web.webInteraction = {}
 
-    xdm.web.webInteraction.name = def.webInteractionName || event_key
+    // A resolver (cmp) => name lets one data layer event carry a name per component (1.13.0);
+    // undefined / null / '' fall back to the event key, like an absent name.
+    var interaction_name = resolve(def.webInteractionName, cmp, logger)
+    xdm.web.webInteraction.name =
+      interaction_name != null && interaction_name !== "" ? String(interaction_name) : event_key
 
     var interaction_type = def.webInteractionType || "other"
     if (VALID_INTERACTION_TYPES.indexOf(interaction_type) < 0) {
@@ -87,11 +92,14 @@ export function build_payload(event_key, def, cmp, send_opts, defaults_or_layers
 
   // Send options: def.X → send_opts.X → hardcoded default (false)
   // The != null check distinguishes "explicitly set to false" from "not set at all"
+  // documentUnloading may be a resolver (1.13.0): one data layer event can mix links that leave the page
+  // (beacon) and controls that stay on it (regular call, response read). undefined / null → send_opts.
+  var document_unloading = resolve(def.documentUnloading, cmp, logger)
   var payload = {
     xdm: xdm,
     type: resolved_event_type,
     renderDecisions: !!(def.renderDecisions != null ? def.renderDecisions : send_opts.renderDecisions),
-    documentUnloading: !!(def.documentUnloading != null ? def.documentUnloading : send_opts.documentUnloading),
+    documentUnloading: !!(document_unloading != null ? document_unloading : send_opts.documentUnloading),
   }
 
   var data = def.data || send_opts.data

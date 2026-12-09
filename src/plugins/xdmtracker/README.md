@@ -229,14 +229,14 @@ Where each field lands in the `alloy("sendEvent", payload)` call:
 | `pageView` | controls XDM web structure | `true` → `web.webPageDetails.pageViews`, `false` → `web.webInteraction` |
 | `fetchOnly` | controls XDM web structure + `payload.edgeConfigOverrides` | `true` → personalization prefetch: defaults `eventType` to `decisioning.propositionFetch` **and** auto-disables the Adobe Analytics service for this event (`com_adobe_analytics.enabled = false`) so it is not recorded as a page view |
 | `eventType` | `payload.type` → alloy maps to `xdm.eventType` | Classifies the event (e.g. `"web.webpagedetails.pageViews"`, `"commerce.purchases"`) |
-| `webInteractionName` | `xdm.web.webInteraction.name` | Link name in AA reports — maps to `s.tl(this, 'o', 'THIS VALUE')`. Defaults to event key |
+| `webInteractionName` | `xdm.web.webInteraction.name` | Link name in AA reports — maps to `s.tl(this, 'o', 'THIS VALUE')`. Defaults to event key. May be a resolver (1.13.0) |
 | `webInteractionType` | `xdm.web.webInteraction.type` | Link click type — maps to `s.tl(this, 'o'\|'d'\|'e', ...)` |
 | `events` | `xdm._experience.analytics.event1to100...` | AA event counters, mapped to XDM bucket paths |
 | `eVars` | `xdm._experience.analytics.customDimensions.eVars` | AA conversion variables |
 | `props` | `xdm._experience.analytics.customDimensions.props` | AA traffic variables |
 | `lists` | `xdm._experience.analytics.customDimensions.lists` | AA list variables |
 | `renderDecisions` | `payload.renderDecisions` | Tells Adobe Target/Personalization to auto-render decisions |
-| `documentUnloading` | `payload.documentUnloading` | Uses `navigator.sendBeacon` instead of fetch — critical for clicks that navigate away |
+| `documentUnloading` | `payload.documentUnloading` | Uses `navigator.sendBeacon` instead of fetch — critical for clicks that navigate away. May be a resolver (1.13.0) |
 | `datastreamId` | `payload.edgeConfigOverrides.datastreamId` | Routes the event to a different datastream than the alloy instance default |
 | `edgeConfigOverrides` | `payload.edgeConfigOverrides` (merged) | Per-event [datastream overrides](https://experienceleague.adobe.com/en/docs/experience-platform/web-sdk/commands/datastream-overrides), e.g. `{ com_adobe_analytics: { enabled: false } }`. Merged with `datastreamId` and `fetchOnly`'s auto-suppression |
 | `data` | `payload.data` | Non-XDM data passthrough (e.g. for data element mappings in server-side rules) |
@@ -250,7 +250,7 @@ Where each field lands in the `alloy("sendEvent", payload)` call:
 | `pageView` | Boolean | `false` | `true` = page view (`s.t()`), sets `webPageDetails.pageViews.value = 1`. Omit or `false` = link click (`s.tl()`) |
 | `fetchOnly` | Boolean | `false` | `true` = personalization prefetch: defaults `eventType` to `decisioning.propositionFetch` **and** auto-disables Adobe Analytics for this event so it isn't counted as a page view. See [§06](#06-personalization--display-events) |
 | `eventType` | String | auto | XDM event type (e.g. `"web.webpagedetails.pageViews"`, `"commerce.purchases"`). Defaults based on `pageView` / `fetchOnly` flags |
-| `webInteractionName` | String | event key | Link click only: the name shown in AA reports. Defaults to the ACDL event name |
+| `webInteractionName` | String or `(cmp) => String` | event key | Link click only: the name shown in AA reports. Defaults to the ACDL event name. A resolver (1.13.0) gives one event a name per component, e.g. `(cmp) => NAMES[cmp["@type"]]`; `undefined` / `null` / `''` → the event key |
 | `webInteractionType` | String | `"other"` | Link click only: `"other"`, `"download"`, or `"exit"` |
 | `events`   | Array   | — | AA events: `"event48"`, `"event48=22"`, `{ event48: 3 }`, or `(cmp) => ...` |
 | `eVars`    | Array   | — | `[{ eVar4: "static" }, { eVar5: (cmp) => cmp.x }]` |
@@ -285,7 +285,7 @@ Configurable at both definition level (per-event override) and `send_opts` level
 | Option | Default | Description |
 |--------|---------|-------------|
 | `renderDecisions` | `false` | Auto-render Adobe Target/Personalization decisions |
-| `documentUnloading` | `false` | Use `navigator.sendBeacon` for page-exit tracking |
+| `documentUnloading` | `false` | Use `navigator.sendBeacon` for page-exit tracking. In the definition also a resolver `(cmp) => Boolean` (1.13.0), for one event that mixes links leaving the page and controls staying on it; `undefined` / `null` → `send_opts` |
 | `datastreamId` | `null` | Override the alloy instance's default datastream |
 | `data` | `null` | Non-XDM data passthrough |
 | `edgeConfigOverrides` | `null` | Per-event [datastream overrides](https://experienceleague.adobe.com/en/docs/experience-platform/web-sdk/commands/datastream-overrides), merged with `datastreamId` and `fetchOnly`'s auto-suppression |

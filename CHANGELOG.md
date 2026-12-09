@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.13.0] - 2026-12-09
+
+_Motivation: one data layer event, `cmp:click`, carries every authored click — links that leave the page and controls that stay on it; the first consumer (Fraport company homepage) reports one link name per click type. Design: [`DOCS/FEATURES/xdmtracker-per-component-resolvers/`](DOCS/FEATURES/xdmtracker-per-component-resolvers/README.md)._
+
+### Added
+
+- **xdmtracker: `webInteractionName` accepts a resolver `(cmp) => name`**, resolved against the referenced node like every other value. `undefined`, `null` or `''` fall back to the event key; other values are coerced to `String`; an error is logged and falls back too. Page views are unaffected.
+- **xdmtracker: `documentUnloading` accepts a resolver `(cmp) => Boolean`** in the definition — the beacon only for links that leave the page. `undefined` / `null` (and an error) fall back to `send_opts`, then `false`. **423 tests.**
+
+### Backward compatibility
+
+Additive: static values and the defaults behave as before. Only the `xdmtracker` chunk and the main bundle (version string) change.
+
 ## [1.12.0] - 2026-12-09
 
 _Motivation: a site whose data layer must work without consent and without a tag manager (first consumer: Fraport company homepage) starts `acdl_helper` itself; the tracking definition comes from Adobe Tags only after consent. Until now every event before `define()` was dropped — the page load above all — and every page without consent logged a missing Web SDK. Design and decisions: [`DOCS/FEATURES/xdmtracker-late-definition/`](DOCS/FEATURES/xdmtracker-late-definition/README.md)._

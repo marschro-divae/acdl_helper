@@ -3,8 +3,8 @@
 ## 0. Status & links
 
 - Status: **1.11.0 shipped** (2026-10-16). Phases 0–6 done; Phase 7 (Fraport integration) open — see §8.
-  **1.11.1** (2026-10-19): repeated identical live events got the previous event's state — §7.6. Follow-up 1.13.0
-  in BACKLOG (planned as 1.12.0; 1.12.0 shipped the xdmtracker late definition).
+  **1.11.1** (2026-10-19): repeated identical live events got the previous event's state — §7.6. Follow-up 1.14.0
+  in BACKLOG (planned as 1.12.0; 1.12.0 shipped the xdmtracker late definition, 1.13.0 the per-component resolvers).
 - Backlog: FEATURES → "jentis plugin".
 - First consumer: Fraport travel (AEM, JENTIS + GA4, no Adobe Tags). Project-side mapping and
   project-specific rules live there: `fraport-travel/docs/tracking/jentis-mapping.md`.
@@ -601,7 +601,8 @@ Phase 0: 1 day (incl. browser spike) · Phase 1: 1–1½ days (new core parts, n
 
 ### Follow-up — 1.12.0 (after the first consumer's freeze)
 
-> **Renumbered to 1.13.0** (2026-12-09): 1.12.0 shipped [xdmtracker late definition](../xdmtracker-late-definition/README.md).
+> **Renumbered to 1.14.0** (2026-12-09): 1.12.0 shipped [xdmtracker late definition](../xdmtracker-late-definition/README.md),
+> 1.13.0 the [per-component resolvers](../xdmtracker-per-component-resolvers/README.md).
 
 Migrate the existing users onto the new core parts, each with characterization tests first:
 `event_catcher` / `catch` (`get` always a function — challenge 14), `page` (matcher + resolver) and
