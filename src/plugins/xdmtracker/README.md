@@ -64,6 +64,24 @@ Use this when the schema isn't known at init, or to **replace** a definition lat
 
 > **Precedence:** config-time definition is applied first; a later `define()` replaces it wholesale (events + defaults). `xdmtracker: {}` (empty) registers nothing and behaves exactly as before.
 
+**3. Later, after consent — the site starts the library, the tag manager brings the definition:**
+
+A site whose data layer must work **without consent and without a tag manager** starts `acdl_helper` itself, with `autoTrack` but **no definition**. The tag manager, loaded only after consent, calls `define()` once:
+
+```javascript
+// site, at page load
+acdl_helper({ dependencies: ["cmp:loaded"], plugins: { page: {...}, xdmtracker: { autoTrack: true } } })
+
+// tag manager rule, after consent
+acdl_helper.xdmtracker.define({ defaults: {...}, events: {...} })
+```
+
+- Until `define()` nothing listens and nothing is sent; the Web SDK is not required (no "alloy.js is missing" error without consent).
+- The **first valid** `define()` checks the Web SDK instances and subscribes with `scope: "all"`: the data layer **replays every earlier event in order** (the page load included), then delivers live events. A later `define()` only replaces the definition.
+- Replayed events resolve the component state **as it is at `define()`**, like the start-up replay. Static nodes (page, links) are unaffected.
+
+Background: [DOCS/FEATURES/xdmtracker-late-definition](../../../DOCS/FEATURES/xdmtracker-late-definition/README.md).
+
 ### autoTrack — self-registered tracking
 
 By default you supply the definition (config-time or via `define()`) and then drive sending yourself — a Launch "track" rule, or your own listener, calling `track(event)` per event. Set **`autoTrack: true`** in the plugin config and the plugin does the listening and sending **itself**:
@@ -94,7 +112,7 @@ xdmtracker: { events: {...}, autoTrack: true }   // automatic tracking
 
 > ⚠ **Do not double-track.** With `autoTrack: true`, the plugin already tracks every matching event. Do **not** also keep a "track" rule or call `track()` manually for the same events, or each event is sent **twice**.
 
-> **Note:** autoTrack works regardless of how the definition was registered (config-time or a later `define()`), because the listener uses the internal tracker. It requires the data-layer handle (`context.acdl`), which is always present in the real library.
+> **Note:** autoTrack works regardless of how the definition was registered (config-time or a later `define()`), because the listener uses the internal tracker. **Without a start-up definition the listener is registered at the first valid `define()`** — earlier events are replayed then, none is dropped (see [option 3 above](#registering-the-definition-config-time-vs-define)). It requires the data-layer handle (`context.acdl`), which is always present in the real library.
 
 ### `define(config)`
 

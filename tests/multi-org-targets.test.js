@@ -565,12 +565,27 @@ test("a missing instance errors for that target only — the others still send",
   assert.ok(logger.calls.error.some(a => a.join(" ").includes("missing_global")))
 })
 
+// Start-up definition (events: {}) — without one the check runs at the first define().
 test("init() reports every missing instance, naming target key and global", () => {
-  const { init, logger } = setup({ targets: { aa: { instance: "alloy" }, cja: { instance: "nope" } } })
+  const { init, logger } = setup({ targets: { aa: { instance: "alloy" }, cja: { instance: "nope" } }, events: {} })
 
   init()
 
   assert.equal(logger.calls.error.length, 1)
+  const msg = logger.calls.error[0].join(" ")
+  assert.match(msg, /nope/)
+  assert.match(msg, /cja/)
+})
+
+test("no start-up definition: init() stays silent, the first define() names every missing instance", () => {
+  const { init, api, logger } = setup({ targets: { aa: { instance: "alloy" }, cja: { instance: "nope" } } })
+
+  init()
+  assert.equal(logger.calls.error.length, 0)
+
+  api.define({ events: { "cmp:click": { events: ["event2"] } } })
+  api.define({ events: { "cmp:click": { events: ["event2"] } } })
+  assert.equal(logger.calls.error.length, 1, "checked once")
   const msg = logger.calls.error[0].join(" ")
   assert.match(msg, /nope/)
   assert.match(msg, /cja/)

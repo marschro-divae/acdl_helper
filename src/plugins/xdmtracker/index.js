@@ -57,22 +57,38 @@ export default function xdmtracker() {
     },
   }
 
+  /** True when the plugin config carries a tracking definition (events and/or defaults). */
+  function has_startup_definition(config) {
+    return !!config && (config.events != null || config.defaults != null)
+  }
+
+  /**
+   * One error per configured instance that is missing. With multiple Orgs the
+   * base code array is the easiest thing to get wrong (an instance configured in
+   * Launch but absent from ["alloy","volkswagen"], or a name typo), and a silent
+   * no-send to the second Org would only surface months later as an empty report.
+   */
+  function report_missing_instances(context, targets) {
+    targets.forEach(target => {
+      if (typeof window[target.instance] !== "function") {
+        context.logger.error(
+          target.implicit
+            ? "Adobe Web SDK (alloy.js) is missing. Please install the extension via Adobe Data Collection or manually"
+            : `Adobe Web SDK instance "${target.instance}" (target "${target.key}") is missing. ` +
+                "Declare it in the Web SDK base code array and configure it in the Web SDK extension"
+        )
+      }
+    })
+  }
+
   function init(context, targets) {
     return function () {
-      // One error per configured instance that is missing. With multiple Orgs the
-      // base code array is the easiest thing to get wrong (an instance configured in
-      // Launch but absent from ["alloy","volkswagen"], or a name typo), and a silent
-      // no-send to the second Org would only surface months later as an empty report.
-      targets.forEach(target => {
-        if (typeof window[target.instance] !== "function") {
-          context.logger.error(
-            target.implicit
-              ? "Adobe Web SDK (alloy.js) is missing. Please install the extension via Adobe Data Collection or manually"
-              : `Adobe Web SDK instance "${target.instance}" (target "${target.key}") is missing. ` +
-                  "Declare it in the Web SDK base code array and configure it in the Web SDK extension"
-          )
-        }
-      })
+      // Without a start-up definition the Web SDK is checked at the first valid
+      // define() instead: a site that starts acdl_helper itself (data layer without
+      // consent) gets the Web SDK and the definition only from the tag manager, after
+      // consent — an init check would report an error on every page without consent.
+      // See DOCS/FEATURES/xdmtracker-late-definition.
+      if (has_startup_definition(context.config)) report_missing_instances(context, targets)
     }
   }
 
@@ -80,6 +96,11 @@ export default function xdmtracker() {
     let _definition = {}
     let _defaults = null
     let _defined = false
+    // The Web SDK check already ran in init() when there is a start-up definition;
+    // otherwise it runs once, at the first valid define().
+    let _instances_checked = has_startup_definition(context.config)
+    // autoTrack registers its data-layer listener once per page, never twice.
+    let _auto_track_started = false
     // Render gates, keyed by target: a promise that settles when that target's most
     // recent renderDecisions event has finished rendering. A later event asking for
     // personalization.includeRenderedPropositions waits on it (one-shot) so the
@@ -262,7 +283,7 @@ export default function xdmtracker() {
     // is registered. This closes the init-ordering race where the page plugin's
     // setTimeout(0) page-load emit could fire before a separate define() call.
     // A later define() still overrides this (load_definition warns on overwrite).
-    if (context.config && (context.config.events != null || context.config.defaults != null)) {
+    if (has_startup_definition(context.config)) {
       load_definition({ events: context.config.events, defaults: context.config.defaults }, "config")
     }
 
@@ -296,7 +317,20 @@ export default function xdmtracker() {
     // core catch() (event_catcher.is_dl_event) accepts it — otherwise component
     // state would resolve empty. (Guarded on context.acdl so unit tests that build
     // the provider with a minimal context are unaffected.)
-    if (context.config && context.config.autoTrack && context.acdl) {
+    //
+    // WITHOUT a definition the listener waits for the first valid define(): a site
+    // that starts acdl_helper itself gets the definition from the tag manager only
+    // after consent. Registering earlier would hand every event before define() to
+    // track_impl, which drops it ("not defined"). Registering at define() with
+    // scope:"all" lets the data layer replay those events in order — the page load
+    // included. The deferral also covers a define() called from inside an ACDL
+    // dispatch (a tag-manager rule on a data-layer event). See
+    // DOCS/FEATURES/xdmtracker-late-definition.
+    const auto_track = !!(context.config && context.config.autoTrack && context.acdl)
+
+    function start_auto_track() {
+      if (!auto_track || _auto_track_started) return
+      _auto_track_started = true
       const auto_handler = acdl_event =>
         track_impl({ message: acdl_event, $type: "adobe-client-data-layer:event" })
       const register_auto_track = () =>
@@ -304,7 +338,13 @@ export default function xdmtracker() {
       // Defer out of the synchronous init dispatch (see note above).
       if (typeof setTimeout === "function") setTimeout(register_auto_track, 0)
       else register_auto_track()
+    }
+
+    if (auto_track && _defined) {
+      start_auto_track()
       context.logger.success("autoTrack enabled — subscribing to data-layer events after init")
+    } else if (auto_track) {
+      context.logger.info("autoTrack waits for the tracking definition — define() subscribes and replays earlier events")
     }
 
     return Object.freeze({
@@ -315,12 +355,22 @@ export default function xdmtracker() {
        * (`plugins: { xdmtracker: { events, defaults } }`); calling define()
        * afterwards overrides the config-time definition.
        *
+       * With `autoTrack` and no start-up definition, the first valid define()
+       * subscribes to the data layer; events pushed before are replayed in order.
+       * Without a start-up definition, the first valid define() also checks that
+       * the Web SDK instances exist.
+       *
        * @param {Object} config
        * @param {Object} config.events    - Map of ACDL event names to tracking descriptors
        * @param {Object} [config.defaults] - Base variables merged into every sendEvent (eVars, props, lists, events, xdm, xdmPairs)
        */
       define(config) {
-        load_definition(config, "define")
+        if (!load_definition(config, "define")) return
+        if (!_instances_checked) {
+          _instances_checked = true
+          report_missing_instances(context, _targets)
+        }
+        start_auto_track()
       },
 
       /**

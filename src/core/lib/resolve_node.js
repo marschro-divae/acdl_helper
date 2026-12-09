@@ -1,6 +1,6 @@
 /**
  * Resolve the data layer node an event refers to — the rules of `catch(event).get()` (event_catcher.js),
- * as one core function for new consumers. Existing users switch to it in 1.12.0 (DOCS/FEATURES/jentis-bridge).
+ * as one core function for new consumers. Existing users switch to it in 1.13.0 (DOCS/FEATURES/jentis-bridge).
  *
  * - Accepts a raw ACDL event (`{ event, eventInfo }`, as a data layer listener receives it) or a
  *   Launch-wrapped one (`{ $type, message }`) — no `$type` shim needed.

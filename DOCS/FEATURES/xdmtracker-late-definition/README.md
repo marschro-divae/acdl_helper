@@ -1,0 +1,94 @@
+# xdmtracker — definition attached later (after consent), earlier events replayed
+
+> **Status:** ✅ Feature in **v1.12.0** (2026-12-09). Pending verification with the real Web SDK on the first consumer.
+> **Plugin:** [`src/plugins/xdmtracker`](../../../src/plugins/xdmtracker)
+> **Builds on:** [autoTrack (v1.9.0/1.9.1)](../xdmtracker-autotrack/), [config-time definitions (v1.8.0)](../xdmtracker-config-time-define/)
+> **Type:** behavior change for `autoTrack` without a start-up definition (backward compatible for every documented setup)
+> **First consumer:** Fraport company homepage (CHP-650)
+
+---
+
+## 1. Problem / motivation
+
+Until now the library was started **by Adobe Tags** (MAN): the Tags rule calls
+`acdl_helper({ plugins: { xdmtracker: { events, defaults, autoTrack: true }, … } })`, so
+the data layer helper only exists once Tags is loaded — that is, after consent.
+
+A site whose **data layer must work without consent and without a tag manager**
+(Fraport CHP; the kit's standard) starts `acdl_helper` itself, at page load. The
+tracking definition, however, belongs to Tags: it is loaded only after consent and
+must stay changeable without an AEM release. That breaks three things today:
+
+1. **The definition cannot be attached later without losing events.** With
+   `autoTrack: true` and no start-up definition, the listener is registered right
+   after init; every event before `define()` reaches `track_impl`, logs
+   `xdmtracker not defined — call define() first` and is gone — above all the page
+   load, which fires on page start, seconds before the user answers the banner.
+2. **Error noise without consent.** `init()` reports a missing Web SDK
+   (`alloy.js is missing`) on every page view without consent, although nothing is
+   wrong: the Web SDK only comes with Tags.
+3. **No way back.** Without the plugin in the start-up config nothing can add it
+   later (plugins are fixed at init).
+
+## 2. The solution
+
+- **`autoTrack: true` without a start-up definition waits for `define()`.** The
+  data-layer listener is registered on the **first valid** `define()` (deferred to a
+  macrotask, as the start-up registration — see the autoTrack doc §2a), with
+  `scope: "all"`. The data layer replays every event pushed before, **in order**,
+  then delivers live events. Nothing is buffered by the plugin: ACDL already keeps
+  the history.
+- **The Web SDK is checked when there is something to send.** With a start-up
+  definition, `init()` checks as before. Without one, the check runs once at the
+  first valid `define()`.
+- **One listener, ever.** A second `define()` only replaces the definition (as
+  before) and never registers again; an invalid `define()` registers nothing.
+
+Site start (no consent needed):
+
+```javascript
+acdl_helper({
+  dependencies: ["cmp:loaded"],
+  plugins: { page: {...}, xdmtracker: { autoTrack: true } },   // no definition yet
+})
+```
+
+Tags, after consent (one rule):
+
+```javascript
+acdl_helper.xdmtracker.define({ defaults: {...}, events: {...} })   // replays earlier events
+```
+
+### Decisions
+
+| Decision | Why |
+|---|---|
+| No new option — `autoTrack` without a definition means "wait for `define()`" | The old behavior in that case (register, then drop every event with an error until `define()`) is useless; no documented setup relies on it |
+| Replay through ACDL `scope: "all"`, no plugin buffer | ACDL keeps the history; the start-up autoTrack already relies on the same replay |
+| Replayed events resolve the **current** component state | Same as the start-up replay today. Static nodes (page, links) are unaffected; state that changes before consent (e.g. an accordion opened twice) is reported as it is at `define()`. A state-at-event cursor exists in `jentis` and can be shared in the resolver migration |
+| Web SDK check moves to `define()` only when there is no start-up definition | MAN-style setups (definition at start) keep their init check |
+
+## 3. What didn't work (and why)
+
+- **Starting the plugin later.** Plugins are fixed at `acdl_helper(config)`; adding
+  one afterwards would need a second init path in the core.
+- **Buffering events in the plugin until `define()`.** Duplicates what ACDL already
+  keeps, needs a cap, and the start-up replay already proves `scope: "all"`.
+
+## 4. Outcome
+
+- **Tests:** `tests/late-definition.test.js` — 5 characterization tests (start-up
+  definition, manual mode; green before the change) and 9 for the new behavior (6 red
+  before). Two older init-check tests now carry a start-up definition, because the
+  check without one moved to `define()`; one multi-org test covers the `define()`-time
+  check with named targets. **412 tests**, lint clean.
+- **Real AEM data layer** (Fraport CHP, local author, dev build `1.12.0-dev`,
+  2026-12-09): site start with `xdmtracker: { autoTrack: true }`, a Web SDK stub and
+  `define()` later — once from page code, once from inside a data-layer listener
+  (a tag-manager rule on a data-layer event). Both: before `define()` only the info
+  line, no error; after it the page load replayed as a page view with its page state
+  (`dlh:tenant`), then two live clicks tracked. The live subscription holds in both
+  cases. Repeated with the release package `acdl_helper-1.12.0.zip`: same result.
+- **Built chunks:** only `xdmtracker` (814) and the main bundle differ from 1.11.1.
+- **Open:** verification with the real Web SDK and Assurance once the consumer's Tags
+  property exists.

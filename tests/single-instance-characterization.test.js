@@ -199,12 +199,14 @@ test("resolvers are evaluated exactly once per track() call", () => {
   assert.equal(event_calls, 1, "event resolver runs once for a single target")
 })
 
-test("init() errors when window.alloy is missing, and stays silent when present", () => {
-  const { init, logger } = setup()
+// With a start-up definition only: without one the check moved to the first define()
+// (DOCS/FEATURES/xdmtracker-late-definition, tests/late-definition.test.js).
+test("init() with a start-up definition errors when window.alloy is missing, and stays silent when present", () => {
+  const { init, logger } = setup({ events: {} })
   init()
   assert.equal(logger.calls.error.length, 0, "alloy present → no error")
 
-  const missing = setup()
+  const missing = setup({ events: {} })
   global.window = {} // alloy gone
   missing.init()
   assert.equal(missing.logger.calls.error.length, 1, "alloy missing → exactly one error")

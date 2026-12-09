@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.12.0] - 2026-12-09
+
+_Motivation: a site whose data layer must work without consent and without a tag manager (first consumer: Fraport company homepage) starts `acdl_helper` itself; the tracking definition comes from Adobe Tags only after consent. Until now every event before `define()` was dropped — the page load above all — and every page without consent logged a missing Web SDK. Design and decisions: [`DOCS/FEATURES/xdmtracker-late-definition/`](DOCS/FEATURES/xdmtracker-late-definition/README.md)._
+
+### Changed
+
+- **xdmtracker: `autoTrack` without a start-up definition waits for `define()`.** The data-layer listener is registered at the first valid `define()` (deferred to a macrotask, `scope: "all"`), so the data layer replays every earlier event in order, then delivers live ones. Before, the listener was registered at init and every event before `define()` was dropped with `xdmtracker not defined`. A second `define()` only replaces the definition; an invalid one registers nothing.
+- **xdmtracker: the Web SDK check runs where there is something to send.** With a start-up definition `init()` checks as before; without one, the first valid `define()` checks once (implicit `alloy` and named `targets`).
+
+### Backward compatibility
+
+Unchanged for a start-up definition (with or without `autoTrack`) and for manual `track()`. Changed only for `autoTrack` without a start-up definition — the previous behavior there dropped every event until `define()` — and the missing-Web-SDK error moves from `init()` to the first `define()` when there is no start-up definition. Only the `xdmtracker` chunk and the main bundle (version string) change.
+
 ## [1.11.1] - 2026-10-19
 
 _Motivation: on the first consumer's local AEM (Fraport), JENTIS documents lagged one event behind whenever the same event repeated on the same node — `slider:autoplay` pause / play / pause reached `_jts` as pause / pause / play, and an accordion rule skipping closes forwarded every close as an open. Investigation and the rejected alternative: [`DOCS/FEATURES/jentis-bridge/` §7.6](DOCS/FEATURES/jentis-bridge/README.md)._

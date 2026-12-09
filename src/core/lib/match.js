@@ -1,7 +1,7 @@
 /**
  * Wildcard matcher for data layer nodes — the semantics of the existing matchers (`event_catcher.js`,
  * `page/lib/test_dataLayer_object.js`), as one core function for new consumers. The existing two switch to it
- * in 1.12.0 (DOCS/FEATURES/jentis-bridge §8).
+ * in 1.13.0 (DOCS/FEATURES/jentis-bridge §8).
  *
  * - `test` is an object of field → expected value; none / empty → `Boolean(node)`.
  * - String fields: wildcard pattern (`*` = any characters, everything else literal, anchored).
