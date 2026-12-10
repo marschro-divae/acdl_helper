@@ -42,7 +42,9 @@ function get_component_state(app) {
     }
     app.logger.info("Caught event ", { detail: { event: event.message?.event, rule: event.$rule?.name } })
 
-    const resolver = window.adobeDataLayer.getState
+    // A replayed event can bring the state it was pushed with (xdmtracker autoTrack, 1.13.0): getState() is the
+    // CURRENT state, which a later push may have changed (DOCS/FEATURES/xdmtracker-late-definition).
+    const resolver = is_function(event.$get_state) ? event.$get_state : window.adobeDataLayer.getState
     return function (test, property) {
       const apply_test_and_filter = get_component_data(event.message, resolver)
       const data = apply_test_and_filter(test, property)

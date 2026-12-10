@@ -78,7 +78,7 @@ acdl_helper.xdmtracker.define({ defaults: {...}, events: {...} })
 
 - Until `define()` nothing listens and nothing is sent; the Web SDK is not required (no "alloy.js is missing" error without consent).
 - The **first valid** `define()` checks the Web SDK instances and subscribes with `scope: "all"`: the data layer **replays every earlier event in order** (the page load included), then delivers live events. A later `define()` only replaces the definition.
-- Replayed events resolve the component state **as it is at `define()`**, like the start-up replay. Static nodes (page, links) are unaffected.
+- Replayed events resolve the component state **as it was when they were pushed** (1.13.0): the plugin folds the data layer array up to each replayed event (the history cursor `jentis` uses, `src/core/lib/history.js`). Scroll 25 → 50 → 75 % before consent sends 25, 50, 75 — not three times 75. Live events resolve `getState()`, which is exact for them. The same applies to the start-up `autoTrack` replay.
 
 Background: [DOCS/FEATURES/xdmtracker-late-definition](../../../DOCS/FEATURES/xdmtracker-late-definition/README.md).
 

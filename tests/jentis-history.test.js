@@ -1,10 +1,10 @@
 /**
- * jentis — state at an event (src/plugins/jentis/lib/history.js).
+ * State at an event (src/core/lib/history.js) — jentis and xdmtracker.
  * Merge rules and delivery order as observed with ACDL 2.0.2 in AEM (feature doc §7.5).
  */
 import { test } from "node:test"
 import assert from "node:assert/strict"
-import { create_history_cursor, merge, apply_item, get_path } from "../src/plugins/jentis/lib/history.js"
+import { create_history_cursor, merge, apply_item, get_path } from "../src/core/lib/history.js"
 
 // ---------- merge: the observed ACDL rules ----------
 

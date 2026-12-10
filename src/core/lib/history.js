@@ -1,5 +1,6 @@
 /**
- * State of the data layer AT an event — for live and for replayed events alike.
+ * State of the data layer AT an event — for live and for replayed events alike. Used by `jentis` (every event)
+ * and `xdmtracker` (autoTrack: events replayed at define() or after init), 1.13.0; moved here from jentis.
  *
  * Observed in AEM (ACDL 2.0.2, DOCS/FEATURES/jentis-bridge §7.5):
  * - `getState()` (also a listener's `this.getState`) returns the CURRENT state, so a replayed event would see

@@ -1,4 +1,4 @@
-import { get_path } from "./history.js"
+import { get_path } from "../../../core/lib/history.js"
 
 /**
  * Snapshot an event at event time — the node and its parent as they were then (state from the history

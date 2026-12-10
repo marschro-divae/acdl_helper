@@ -7,7 +7,7 @@
  * sender, which owns the pageview-first lifecycle; its reports go to the per-event log (lib/log.js).
  */
 import { validate_config } from "./lib/validate.js"
-import { create_history_cursor } from "./lib/history.js"
+import { create_history_cursor } from "../../core/lib/history.js"
 import { page_node } from "./lib/document.js"
 import { create_sender } from "./lib/sender.js"
 import { create_log } from "./lib/log.js"

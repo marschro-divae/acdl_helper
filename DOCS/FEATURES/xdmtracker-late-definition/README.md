@@ -65,7 +65,7 @@ acdl_helper.xdmtracker.define({ defaults: {...}, events: {...} })   // replays e
 |---|---|
 | No new option — `autoTrack` without a definition means "wait for `define()`" | The old behavior in that case (register, then drop every event with an error until `define()`) is useless; no documented setup relies on it |
 | Replay through ACDL `scope: "all"`, no plugin buffer | ACDL keeps the history; the start-up autoTrack already relies on the same replay |
-| Replayed events resolve the **current** component state | Same as the start-up replay today. Static nodes (page, links) are unaffected; state that changes before consent (e.g. an accordion opened twice) is reported as it is at `define()`. A state-at-event cursor exists in `jentis` and can be shared in the resolver migration |
+| ~~Replayed events resolve the **current** component state~~ — **superseded in 1.13.0:** replayed events resolve the state **at the event** | 1.12.0 reported state that changed before consent as it was at `define()`; the Fraport review (2026-12-10) found scroll 25 → 50 → 75 % before consent sent three "ScrollDepth-75" and an accordion opened and closed sent "closed" twice. 1.13.0 shares the `jentis` history cursor (moved to `src/core/lib/history.js`): `autoTrack` folds the data layer array up to each replayed event and hands that state to `catch()` (`$get_state` on the wrapped event); live events keep `getState()`, which is exact for them |
 | Web SDK check moves to `define()` only when there is no start-up definition | MAN-style setups (definition at start) keep their init check |
 
 ## 3. What didn't work (and why)
@@ -76,6 +76,14 @@ acdl_helper.xdmtracker.define({ defaults: {...}, events: {...} })   // replays e
   keeps, needs a cap, and the start-up replay already proves `scope: "all"`.
 
 ## 4. Outcome
+
+- **1.13.0, state at the event:** `tests/state-at-event.test.js` — a fake ACDL with the observed order (state
+  merged, listeners called, then the item appended) and the real core `catch()`. Two tests red before (three
+  "ScrollDepth-75"; "closed" twice), green after; live events and the untouched state locked. **432 tests**, lint
+  clean. **Real AEM** (Fraport CHP, local author, CRX package 1.13.0, real Usercentrics + Tags Development, Edge
+  requests aborted, 2026-12-10): an accordion row toggled twice before consent (pushed `closed`, then `open`) was
+  replayed after accepting as event8 `closed`, then event7 `open`. The Usercentrics banner there covers the page and
+  blocks wheel scrolling, so real pre-consent interaction is rare on that site.
 
 - **Tests:** `tests/late-definition.test.js` — 5 characterization tests (start-up
   definition, manual mode; green before the change) and 9 for the new behavior (6 red

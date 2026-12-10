@@ -10,11 +10,15 @@ _Motivation: one data layer event, `cmp:click`, carries every authored click —
 
 - **xdmtracker: `webInteractionName` accepts a resolver `(cmp) => name`**, resolved against the referenced node like every other value. `undefined`, `null` or `''` fall back to the event key; other values are coerced to `String`; an error is logged and falls back too. Page views are unaffected.
 - **xdmtracker: `documentUnloading` accepts a resolver `(cmp) => Boolean`** in the definition — the beacon only for links that leave the page. `undefined` / `null` (and an error) fall back to `send_opts`, then `false`.
-- **xdmtracker: event field `skip`** (boolean or `(cmp) => Boolean`): `true` sends nothing for this event and node, to no target — e.g. a `cmp:click` whose `@type` has no mapping. Only `true` skips; a throwing resolver is logged and the event is sent. **428 tests.**
+- **xdmtracker: event field `skip`** (boolean or `(cmp) => Boolean`): `true` sends nothing for this event and node, to no target — e.g. a `cmp:click` whose `@type` has no mapping. Only `true` skips; a throwing resolver is logged and the event is sent.
+
+### Fixed
+
+- **xdmtracker `autoTrack`: replayed events resolve the state they were pushed with**, not the state at `define()` (1.12.0) or at the end of init. Scroll 25 → 50 → 75 % before consent sent three "ScrollDepth-75"; an accordion opened and closed sent "closed" twice. The `jentis` history cursor moved to `src/core/lib/history.js` and is shared; `catch()` takes the state from `$get_state` on the wrapped event when there is one. Live events unchanged. **432 tests.**
 
 ### Backward compatibility
 
-Additive: static values and the defaults behave as before. Only the `xdmtracker` chunk and the main bundle (version string) change.
+Additive: static values and the defaults behave as before; live events resolve as before. Replayed events now carry their own state. The `xdmtracker` and `jentis` chunks and the main bundle (`catch()`, version string) change.
 
 ## [1.12.0] - 2026-12-09
 

@@ -21,11 +21,17 @@ import {
   resolve_target_def,
   validate_definition_targets,
 } from "./lib/targets.js"
+import { create_history_cursor, get_path, merge } from "../../core/lib/history.js"
 
 // Default time (ms) a page view waits for a prior personalization render to settle
 // before sending anyway. Guarantees tracking can never hang on a render that
 // stalls or never resolves (overridable per event via def.gateTimeout).
 const GATE_TIMEOUT_MS = 2000
+
+/** A copy of a node from a reconstructed state: catch() adds dlh:* keys to the object it gets. */
+function node_copy(node) {
+  return node && typeof node === "object" ? merge(undefined, node) : node
+}
 
 /** A promise that resolves after `ms` — the render-gate safety timeout. */
 function timeout(ms) {
@@ -339,8 +345,17 @@ export default function xdmtracker() {
     function start_auto_track() {
       if (!auto_track || _auto_track_started) return
       _auto_track_started = true
-      const auto_handler = acdl_event =>
-        track_impl({ message: acdl_event, $type: "adobe-client-data-layer:event" })
+      // State AT the event (1.13.0): a replayed event (pushed before the listener — before define() or before
+      // init unwound) is already in the data layer array, and getState() would give the state at define()
+      // (scroll 25 → 50 → 75 % before consent sent three "ScrollDepth-75"). The cursor folds the array up to
+      // the event. A live event is not in the array yet: undefined → catch() uses getState(), which is exact.
+      const cursor = create_history_cursor(() => window.adobeDataLayer)
+      const auto_handler = acdl_event => {
+        const wrapped = { message: acdl_event, $type: "adobe-client-data-layer:event" }
+        const at_event = cursor.state_at(acdl_event)
+        if (at_event) wrapped.$get_state = path => node_copy(get_path(at_event, path))
+        return track_impl(wrapped)
+      }
       const register_auto_track = () =>
         context.acdl.add_event_listener("adobeDataLayer:event", auto_handler, { scope: "all" })
       // Defer out of the synchronous init dispatch (see note above).

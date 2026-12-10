@@ -6,7 +6,7 @@
 import { test } from "node:test"
 import assert from "node:assert/strict"
 import { validate_config } from "../src/plugins/jentis/lib/validate.js"
-import { create_history_cursor } from "../src/plugins/jentis/lib/history.js"
+import { create_history_cursor } from "../src/core/lib/history.js"
 import {
   take_snapshot,
   build_event_document,
