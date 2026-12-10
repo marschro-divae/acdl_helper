@@ -100,3 +100,28 @@ acdl_helper.xdmtracker.define({ defaults: {...}, events: {...} })   // replays e
 - **Built chunks:** only `xdmtracker` (814) and the main bundle differ from 1.11.1.
 - **Open:** verification with the real Web SDK and Assurance once the consumer's Tags
   property exists.
+
+## 5. 1.13.1 — state at the event on data other than plain JSON
+
+**Problem.** The 1.13.0 fix was verified with data layers of plain JSON (the first consumer's). Compared with the
+commit before it, on other data it was worse: a circular value anywhere in the data layer (a node, or a DOM element
+with framework back-references in an `eventInfo`) overflowed the stack inside the listener — the replayed event was
+**lost**, where 1.12.0 sent it with the current state; a `Date` or class instance arrived as a plain object, where
+`getState()` keeps it. `jentis` had the circular-value loss since 1.11.0.
+
+**Solution.**
+
+- The cursor fails safe: `create_history_cursor(get_items, { on_error })` catches any error while folding, calls
+  `on_error` once and returns `undefined` from then on — both plugins then use the current state. One page with such
+  data degrades to the 1.12.0 behaviour; nothing is lost.
+- `merge` follows lodash `merge` (ACDL's): plain objects (prototype `Object.prototype` of any realm, or `null`) are
+  merged deeply, anything else is a value. Circular data is detected on the recursion path and rejected at once
+  (deterministic, no engine-dependent stack overflow); `stable_json` (event matching) does the same.
+
+**Rejected.** A cycle-safe fold (keep circular values by reference, as lodash does) — more code in the path every
+consumer runs, for data that is rare; failing safe to the 1.12.0 behaviour is enough. Copying `Date`s and instances
+(as ACDL's `cloneDeep` does) — a resolver that mutates a value it is given is not a supported case.
+
+**Outcome.** `tests/state-at-event-unusual-data.test.js`: 8 tests red against 1.13.0 (lost events, `Date`, no
+stack overflow, cursor never throws), 3 characterization tests green before and after (prototype-less and
+other-realm objects merged deeply, the same object twice is not circular). **443 tests**, lint clean.

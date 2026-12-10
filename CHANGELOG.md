@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## [1.13.1] - 2026-12-10
+
+_Motivation: the state-at-event fix of 1.13.0 was checked only against data layers like the first consumer's (plain JSON). On other data it was worse than before: a circular value anywhere in the data layer overflowed the stack and the replayed event was lost, and a `Date` or class instance arrived as a plain object. Design: [`DOCS/FEATURES/xdmtracker-late-definition/`](DOCS/FEATURES/xdmtracker-late-definition/README.md) §5._
+
+### Fixed
+
+- **History cursor (`xdmtracker` autoTrack and `jentis`) fails safe:** data it cannot fold — a circular value in the data or in an `eventInfo` — logs one warning ("State at the event unavailable …") and the cursor stays off for the page: events use the current state, exactly as before 1.13.0. It never throws, so no event is lost. In `jentis` such data used to drop the event (since 1.11.0).
+- **Merge like ACDL:** only plain objects (prototype `Object.prototype` of any realm, or `null`) are merged deeply; a `Date`, a class instance or a DOM node is kept as a value, as lodash `merge` (used by ACDL) does. Circular data is detected at once instead of overflowing the stack. **443 tests.**
+
+### Backward compatibility
+
+Data layers of plain JSON: unchanged. Other data: 1.13.0 lost replayed events or changed values; 1.13.1 sends them as 1.12.0 did (circular values) or with the original values (`Date`s, class instances). A `Date` or instance in a replayed event is the pushed object itself, not a copy. The `xdmtracker` and `jentis` chunks change.
+
 ## [1.13.0] - 2026-12-09
 
 _Motivation: one data layer event, `cmp:click`, carries every authored click — links that leave the page, controls that stay on it, and clicks the reports do not count; the first consumer (Fraport company homepage) reports one link name per click type. Design: [`DOCS/FEATURES/xdmtracker-per-component-resolvers/`](DOCS/FEATURES/xdmtracker-per-component-resolvers/README.md)._

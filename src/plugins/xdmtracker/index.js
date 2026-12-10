@@ -349,7 +349,11 @@ export default function xdmtracker() {
       // init unwound) is already in the data layer array, and getState() would give the state at define()
       // (scroll 25 → 50 → 75 % before consent sent three "ScrollDepth-75"). The cursor folds the array up to
       // the event. A live event is not in the array yet: undefined → catch() uses getState(), which is exact.
-      const cursor = create_history_cursor(() => window.adobeDataLayer)
+      // Data the cursor cannot fold (1.13.1: a circular value) → one warning, then getState() as before 1.13.0.
+      const cursor = create_history_cursor(() => window.adobeDataLayer, {
+        on_error: error =>
+          context.logger.warning("State at the event unavailable — replayed events use the current state", error),
+      })
       const auto_handler = acdl_event => {
         const wrapped = { message: acdl_event, $type: "adobe-client-data-layer:event" }
         const at_event = cursor.state_at(acdl_event)

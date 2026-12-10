@@ -37,7 +37,11 @@ export default function jentis() {
       state.config = config
       report_problems(context.logger, problems)
 
-      const cursor = create_history_cursor(() => window.adobeDataLayer)
+      // Data the cursor cannot fold (a circular value) → one warning, then the current state (1.13.1).
+      const cursor = create_history_cursor(() => window.adobeDataLayer, {
+        on_error: (error) =>
+          context.logger.warning("State at the event unavailable — events use the current state", error),
+      })
       let latest_state
 
       state.sender = create_sender({

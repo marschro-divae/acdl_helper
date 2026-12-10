@@ -211,6 +211,13 @@ None.
 
 ## Release Notes
 
+### 1.13.1
+
+- Fixed: data the history cursor cannot fold (a circular value in the data layer or in an `eventInfo`) dropped
+  the event. Now one warning, and from then on events use the current state. `Date`s and class instances in the
+  data layer are kept as they are (they were turned into plain objects). The cursor moved to the core in 1.13.0
+  and is shared with `xdmtracker`.
+
 ### 1.11.1
 
 - Fixed: a live event repeated with the same `event` and `eventInfo` (e.g. toggling the same accordion row,
